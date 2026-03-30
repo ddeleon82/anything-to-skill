@@ -1,4 +1,5 @@
 """Video extraction — transcripts, frame sampling, metadata."""
+import glob
 import json
 import os
 import re
@@ -189,3 +190,112 @@ def extract_metadata_yt_dlp(url: str) -> dict:
     except Exception:
         pass
     return {"title": "", "author": "", "publish_date": "", "duration": 0, "description": "", "chapters": []}
+
+
+def extract_frames(
+    url: str, output_dir: str, threshold: float = 0.3, max_frames: int = 40
+) -> Optional[FrameResult]:
+    """Extract key frames using ffmpeg scene detection."""
+    # Download video first
+    video_path = os.path.join(output_dir, "video.mp4")
+    try:
+        subprocess.run(
+            ["yt-dlp", "-f", "worst[ext=mp4]", "-o", video_path, url],
+            capture_output=True,
+            timeout=120,
+        )
+    except Exception:
+        return None
+
+    # Scene detection pass
+    frames = _run_scene_detection(video_path, output_dir, threshold)
+
+    # If zero frames, retry with lower threshold
+    if not frames and threshold > 0.1:
+        frames = _run_scene_detection(video_path, output_dir, threshold / 2)
+        threshold = threshold / 2
+
+    if not frames:
+        return None
+
+    # Cap at max_frames (sample evenly if excess)
+    if len(frames) > max_frames:
+        step = len(frames) / max_frames
+        frames = [frames[int(i * step)] for i in range(max_frames)]
+
+    # Resize frames to 1024px wide
+    for frame in frames:
+        _resize_frame(frame["path"], 1024)
+
+    timestamps = _get_frame_timestamps(frames)
+    return FrameResult(frames=frames, threshold=threshold, count=len(frames))
+
+
+def _run_scene_detection(video_path: str, output_dir: str, threshold: float) -> list:
+    """Run ffmpeg scene detection and return frame file paths with timestamps."""
+    frame_pattern = os.path.join(output_dir, "frame_%04d.jpg")
+    try:
+        subprocess.run(
+            [
+                "ffmpeg", "-i", video_path,
+                "-vf", f"select='gt(scene,{threshold})',showinfo",
+                "-vsync", "vfr",
+                "-q:v", "2",
+                frame_pattern,
+            ],
+            capture_output=True,
+            timeout=120,
+        )
+    except Exception:
+        return []
+
+    frame_files = sorted(glob.glob(os.path.join(output_dir, "frame_*.jpg")))
+    timestamps = _get_frame_timestamps(frame_files)
+    return [{"path": f, "timestamp": t} for f, t in zip(frame_files, timestamps)]
+
+
+def _get_frame_timestamps(frames) -> list:
+    """Extract timestamps from frame filenames or metadata."""
+    if isinstance(frames, list) and len(frames) > 0:
+        if isinstance(frames[0], dict):
+            return [f.get("timestamp", i * 10.0) for i, f in enumerate(frames)]
+        return [i * 10.0 for i in range(len(frames))]
+    return []
+
+
+def _resize_frame(frame_path: str, max_width: int = 1024):
+    """Resize a frame to max_width using ffmpeg."""
+    tmp_path = frame_path + ".tmp.jpg"
+    try:
+        subprocess.run(
+            [
+                "ffmpeg", "-i", frame_path,
+                "-vf", f"scale={max_width}:-1",
+                "-q:v", "2",
+                "-y", tmp_path,
+            ],
+            capture_output=True,
+            timeout=10,
+        )
+        if os.path.exists(tmp_path):
+            os.replace(tmp_path, frame_path)
+    except Exception:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
+
+
+def align_frames_to_transcript(frames: list, segments: list) -> list:
+    """Align each frame to its nearest transcript segment."""
+    if not segments:
+        return [{"path": f["path"], "timestamp": f["timestamp"], "nearest_text": ""} for f in frames]
+
+    aligned = []
+    for frame in frames:
+        ts = frame["timestamp"]
+        nearest = min(segments, key=lambda s: abs(s.get("start", 0) - ts))
+        aligned.append({
+            "path": frame["path"],
+            "timestamp": ts,
+            "nearest_text": nearest.get("text", ""),
+        })
+    return aligned

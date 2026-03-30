@@ -5,6 +5,8 @@ from scripts.extract_video import (
     extract_subtitles_api,
     extract_transcript,
     TranscriptResult,
+    extract_frames,
+    align_frames_to_transcript,
 )
 
 
@@ -71,3 +73,39 @@ class TestExtractTranscript:
         mock_ytdlp.return_value = None
         result = extract_transcript("https://youtube.com/watch?v=dQw4w9WgXcQ")
         assert result is None
+
+
+class TestExtractFrames:
+    @patch("scripts.extract_video.subprocess.run")
+    def test_returns_frames_on_success(self, mock_run):
+        mock_run.return_value = MagicMock(returncode=0, stdout="scene_score=0.5\nscene_score=0.8\n")
+        with patch("scripts.extract_video.glob.glob") as mock_glob:
+            mock_glob.return_value = ["/tmp/frame_001.jpg", "/tmp/frame_002.jpg"]
+            with patch("scripts.extract_video._get_frame_timestamps") as mock_ts:
+                mock_ts.return_value = [1.5, 15.2]
+                result = extract_frames("https://youtube.com/watch?v=test", "/tmp")
+                assert result.count == 2
+                assert result.threshold == 0.3
+
+    @patch("scripts.extract_video.subprocess.run")
+    def test_lowers_threshold_on_zero_frames(self, mock_run):
+        # First call returns 0 frames, second returns frames
+        mock_run.return_value = MagicMock(returncode=0, stdout="")
+        with patch("scripts.extract_video.glob.glob") as mock_glob:
+            mock_glob.side_effect = [[], ["/tmp/frame_001.jpg"]]
+            with patch("scripts.extract_video._get_frame_timestamps") as mock_ts:
+                mock_ts.return_value = [5.0]
+                result = extract_frames("https://youtube.com/watch?v=test", "/tmp")
+                assert result.threshold == 0.15
+
+
+class TestAlignFramesToTranscript:
+    def test_aligns_frame_to_nearest_segment(self):
+        frames = [{"path": "/tmp/f1.jpg", "timestamp": 2.5}]
+        segments = [
+            {"text": "First part", "start": 0.0},
+            {"text": "Second part", "start": 2.0},
+            {"text": "Third part", "start": 5.0},
+        ]
+        aligned = align_frames_to_transcript(frames, segments)
+        assert aligned[0]["nearest_text"] == "Second part"
