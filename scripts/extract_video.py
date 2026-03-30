@@ -123,13 +123,14 @@ def extract_transcript(url: str) -> Optional[TranscriptResult]:
     video_id = extract_video_id(url)
 
     # Try 1: youtube_transcript_api (fastest)
-    result = extract_subtitles_api(video_id or "")
-    if result and result.text.strip():
-        return result
+    if video_id:
+        result = extract_subtitles_api(video_id)
+        if result and len(result.text.split()) > 50:
+            return result
 
     # Try 2: yt-dlp subtitle download
     result = extract_subtitles_yt_dlp(url)
-    if result and result.text.strip():
+    if result and len(result.text.split()) > 50:
         return result
 
     # Try 3: Whisper (slowest, requires audio download)

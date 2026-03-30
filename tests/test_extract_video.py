@@ -51,7 +51,7 @@ class TestExtractTranscript:
         mock_api.return_value = TranscriptResult(
             text=" ".join(["word"] * 60), segments=[], method="youtube_transcript_api"
         )
-        result = extract_transcript("https://youtube.com/watch?v=test123")
+        result = extract_transcript("https://youtube.com/watch?v=dQw4w9WgXcQ")
         assert result.method == "youtube_transcript_api"
 
     @patch("scripts.extract_video.extract_subtitles_api")
@@ -59,9 +59,9 @@ class TestExtractTranscript:
     def test_falls_back_to_yt_dlp(self, mock_ytdlp, mock_api):
         mock_api.return_value = None
         mock_ytdlp.return_value = TranscriptResult(
-            text="YT-DLP transcript", segments=[], method="yt-dlp"
+            text=" ".join(["word"] * 60), segments=[], method="yt-dlp"
         )
-        result = extract_transcript("https://youtube.com/watch?v=test123")
+        result = extract_transcript("https://youtube.com/watch?v=dQw4w9WgXcQ")
         assert result.method == "yt-dlp"
 
     @patch("scripts.extract_video.extract_subtitles_api")
@@ -69,5 +69,5 @@ class TestExtractTranscript:
     def test_returns_none_when_all_fail(self, mock_ytdlp, mock_api):
         mock_api.return_value = None
         mock_ytdlp.return_value = None
-        result = extract_transcript("https://youtube.com/watch?v=test123")
+        result = extract_transcript("https://youtube.com/watch?v=dQw4w9WgXcQ")
         assert result is None
