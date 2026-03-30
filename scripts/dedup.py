@@ -14,9 +14,8 @@ class DedupRecommendation(Enum):
 
 
 _SCAN_PATTERNS = [
-    os.path.expanduser("~/.agents/skills/*/SKILL.md"),
-    os.path.expanduser("~/.claude/plugins/marketplaces/*/skills/*/SKILL.md"),
-    ".claude/skills/",
+    os.path.expanduser("~/.claude/skills/*/SKILL.md"),
+    ".claude/skills/*/SKILL.md",
 ]
 
 

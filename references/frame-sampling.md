@@ -1,82 +1,123 @@
 # Frame Sampling
 
-How `anything-to-skill` selects, processes, and aligns video frames for multimodal analysis.
+How `anything-to-skill` extracts, processes, and aligns video frames for multimodal analysis.
 
 ---
 
-## Scene Detection
+## Interval Extraction (Proven Default)
 
-Frames are selected using ffmpeg's `select` filter with a scene change score threshold:
+Frames are extracted at fixed time intervals using ffmpeg's `fps` filter:
 
+```bash
+ffmpeg -i /tmp/video.mp4 -vf "fps=1/15,scale=1920:-1" -q:v 2 /tmp/frames/frame-%03d.jpg
 ```
-ffmpeg -i input.mp4 -vf "select='gt(scene,THRESHOLD)',scale=1024:-1" -vsync vfr frames/%04d.jpg
-```
 
-The `gt(scene,THRESHOLD)` expression scores each frame against the previous frame using pixel difference. A score above the threshold indicates a meaningful scene change — a new step, a tool switch, a visible state change — and that frame is selected.
+**`fps=1/15`** — one frame every 15 seconds. This captures tool UIs, settings panels, prompt text, generated outputs, and workflow transitions without over-sampling static talking-head footage.
 
-**Default threshold: 0.3**
+**Performance:** 88 frames from a 22min video in 28 seconds. 55 frames from a ~14min video. Consistently reliable.
 
-This catches major transitions (new shot, different background, significant visual change) without over-sampling static talking-head footage or slow pans.
+This replaced the original scene-detection approach (`select='gt(scene,THRESHOLD)'`) which was speculative and untested. Interval sampling is simpler, faster, and produces more predictable coverage.
 
 ---
 
-## Threshold Auto-Lowering
+## Video Download Spec
 
-If scene detection at 0.3 returns zero frames, the pipeline automatically retries at **0.15** before falling back to uniform interval sampling.
+Before frame extraction, the video must be downloaded:
 
-The retry is logged in `diagnostic.md`:
-
-```
-[WARN] Scene detection at threshold=0.3 returned 0 frames. Retrying at threshold=0.15.
-[INFO] Retry returned N frames.
+```bash
+yt-dlp -f "bestvideo[height<=720]+bestaudio/best[height<=720]" \
+  --merge-output-format mp4 -o "/tmp/video.mp4" "URL"
 ```
 
-If 0.15 also returns zero frames, the pipeline falls back to extracting one frame every 30 seconds up to the 40-frame cap.
+- **720p max** — limits file size to 36-100MB. Higher resolutions waste bandwidth without improving frame analysis quality at 1920px output width.
+- **MP4 merge format** — ensures ffmpeg compatibility.
+- **`/tmp/` output** — never download to the project directory.
 
 ---
 
-## Frame Cap
+## Cleanup
 
-Maximum **40 frames per video**, regardless of video length or how many scene changes are detected.
+**The video file MUST be deleted immediately after frame extraction:**
 
-When scene detection produces more than 40 candidates, frames are selected by distributing evenly across the video timeline — not by taking the first 40. This ensures coverage of the full video rather than front-loading on an intro-heavy segment.
+```bash
+rm /tmp/video.mp4
+```
+
+This is not optional. Video files are 36-100MB and serve no purpose after frames are extracted.
+
+Frame directories (`/tmp/frames/` or `/tmp/yt-frames-*`) are kept during analysis and deleted after the skill is written.
 
 ---
 
-## Resize
+## Resolution
 
-All frames are resized to **1024px wide** with aspect ratio preserved (`scale=1024:-1` in the ffmpeg filter). This keeps images at a consistent, model-friendly resolution without unnecessary token overhead from high-res captures.
+All frames are output at **1920px wide** with aspect ratio preserved (`scale=1920:-1`). This provides enough detail to read:
 
-Output format: JPEG at default ffmpeg quality (approximately 75%). PNG is not used; the file size savings of JPEG are worth the minor quality trade-off for instructional content.
+- Tool UI text and labels
+- Settings panel values
+- Prompt text in input fields
+- URLs in browser address bars
+- Button labels and menu items
+
+Output format: JPEG at quality level 2 (`-q:v 2`), which balances file size with readability.
+
+---
+
+## Frame Count Expectations
+
+| Video Length | Expected Frames (at 1/15s) |
+|---|---|
+| 5 minutes | ~20 |
+| 10 minutes | ~40 |
+| 15 minutes | ~60 |
+| 20 minutes | ~80 |
+| 30 minutes | ~120 |
+
+There is no hard frame cap. All frames are analyzed. For very long videos (30+ min), consider using parallel subagents to analyze frame batches concurrently.
 
 ---
 
 ## Timestamp Alignment
 
-Each extracted frame is assigned a timestamp from ffmpeg's `pts_time` (presentation timestamp in seconds). This timestamp is matched to the nearest transcript segment by comparing the frame's `pts_time` to each segment's `start` time.
+Each frame has an implicit timestamp based on its position: `frame_number * 15` seconds.
 
-Matching logic:
+Frames are aligned to the nearest VTT transcript segment by comparing the frame's timestamp to each segment's start time:
 
 ```python
 def align_frame_to_segment(frame_ts, segments):
     return min(segments, key=lambda s: abs(s["start"] - frame_ts))
 ```
 
-The result is a list of `(frame_path, segment)` pairs used during parsing. When the LLM is asked to identify steps, each frame is presented alongside its aligned transcript segment, giving the model both what was said and what was shown at approximately the same moment.
+The result is `(frame_path, segment)` pairs. During analysis, each frame is presented alongside its aligned transcript text — what was said and what was shown at the same moment.
 
-If a frame falls between two segments and the gap is greater than 5 seconds, the frame is flagged as "between segments" in the payload — the model can still use it, but alignment confidence is lower.
+If a frame falls between two segments and the gap is greater than 5 seconds, it's flagged as "between segments" — the model can still use it but alignment confidence is lower.
 
 ---
 
-## Token Efficiency
+## Token Cost
 
-Each frame passed to the model costs approximately **1000 tokens** (varies slightly by image content and resolution).
+Each frame costs approximately **1000 tokens** when passed to the model.
 
-At 40 frames and an average 1000 tokens per frame, frame sampling contributes up to **~40,000 tokens** to the context window before any transcript or prompt text. This is the primary reason for the 40-frame cap.
+| Frame Count | Token Cost |
+|---|---|
+| 20 frames (5min video) | ~20,000 tokens |
+| 60 frames (15min video) | ~60,000 tokens |
+| 88 frames (22min video) | ~88,000 tokens |
 
-Guidelines for managing token cost:
+For videos producing 60+ frames, use subagents for frame analysis to avoid overloading the main context window. Split frames into batches (e.g., frames 1-30 and 31-60) and analyze in parallel.
 
-- For videos under 3 minutes, scene detection usually returns fewer than 15 frames at threshold 0.3 — well within budget.
-- For videos over 20 minutes, the 40-frame cap is almost always the binding constraint. The even-distribution selection ensures the cap doesn't hide the back half of a long tutorial.
-- If you need to reduce token usage further, raise the threshold to 0.4 or 0.5 in the config to select only the sharpest transitions.
-- Frame sampling is skipped entirely for audio-only sources (podcasts, music) and pure-text sources (websites, PDFs).
+---
+
+## What Frames Catch That Transcript Misses
+
+This is the core justification for frame analysis. Proven in testing:
+
+1. **Tool UI details** — model dropdowns, feature buttons, panel contents
+2. **Exact settings** — model name, quality preset, resolution, aspect ratio
+3. **URLs** — visible in browser address bar, never spoken
+4. **Prompt text** — exact wording in input fields vs paraphrased in speech
+5. **Correct names** — actual tool/brand names vs auto-caption phonetic mangling
+6. **Feature discovery** — UI features shown but not verbally explained
+7. **Output quality** — what the generated result actually looks like
+
+**Conclusion:** Transcript-only analysis misses ~30-40% of actionable detail. Frame analysis is not optional for high-quality skills.

@@ -1,60 +1,100 @@
 ---
-name: deploy-nextjs-to-vercel
-description: Deploys a Next.js application to Vercel from a GitHub repository using the Vercel CLI and project dashboard. Use when you have a working Next.js app and want to ship it live with automatic deployments on every push. Do NOT use for non-Next.js frameworks or self-hosted deployments.
+name: premium-website-builder
+description: Builds premium websites using AI-generated imagery, audience intelligence pipelines, and advanced interaction patterns. Use when a client needs a high-converting website with custom visuals and data-driven copy. Do NOT use for template sites, basic landing pages, or non-commercial projects.
+sources:
+  - url: https://www.youtube.com/watch?v=VIDEO1
+    title: "Building Premium Websites with AI Tools"
+    author: "Creator 1"
+  - url: https://www.youtube.com/watch?v=VIDEO2
+    title: "Advanced Website Techniques with Claude Code"
+    author: "Creator 2"
+extracted: 2026-03-29
 ---
 
-# deploy-nextjs-to-vercel
+# premium-website-builder
 
-Push a Next.js app from GitHub to production on Vercel with automatic CI/CD.
+Example of a multi-source skill generated from 2 YouTube videos.
 
-## Overview
+## What This Example Shows
 
-This skill walks through the full deployment flow: connecting your GitHub repo to Vercel, configuring build settings, setting environment variables, and validating a live production URL. Covers both initial deploy and the automatic re-deploy workflow triggered on every `git push`.
+1. **Multi-source synthesis** — two videos on overlapping topics merged into one skill
+2. **Frame analysis value** — key techniques discovered only through visual frames, not transcript
+3. **TDD validation** — RED test found 9 baseline gaps, GREEN write closed all 9
+4. **Tier 1 extraction** — both videos processed via download + ffmpeg (88 and 55 frames)
 
-## When to Use
+## Extraction Stats
 
-- You have a Next.js project (v13+ App Router or Pages Router) committed to GitHub
-- You need a production URL with zero-config HTTPS and CDN
-- You want automatic deployments whenever you push to `main`
-- Do NOT use if you need custom server infrastructure or Docker-based deployments
+| Metric | Video 1 | Video 2 |
+|---|---|---|
+| Duration | ~22 min | ~14 min |
+| Frames extracted | 88 | 55 |
+| Frame extraction time | 28 sec | ~18 sec |
+| Transcript words | ~3,200 | ~2,100 |
+| Tier used | 1 (ffmpeg) | 1 (ffmpeg) |
+| Video file size | ~95 MB | ~52 MB |
+| Frame directory size | ~16 MB | ~6.5 MB |
 
-## Prerequisites
+## What Frame Analysis Caught (Not in Transcript)
 
-- Node.js 18+ installed locally
-- A Next.js project pushed to a GitHub repository
-- A Vercel account (free tier works) linked to your GitHub
-- Vercel CLI installed: `npm i -g vercel`
-- `next build` passes locally without errors
+These findings would have been missed with transcript-only extraction:
 
-## Workflow
+1. **Higgsfield AI models** — transcript said "Hicks Field" (phonetic), frames showed actual name + 6 model options in dropdown (Nano Banana 2, Kling 3.0, Flux, Runway, SDXL, Luma)
+2. **Post-generation features** — Upscale, Enhancer, Relight, Inpaint, Angles buttons visible in tool UI
+3. **Exact settings** — Model: Nano Banana 2, Quality: 2K, Size: 2752x1536 visible in sidebar
+4. **URLs** — `higgsfield.ai/app/shots`, `higgsfield.ai/app/link-to-video-ad` in browser bar
+5. **Claude Code details** — Opus 4.6 (1M context), "Bypass permissions" toggle, Plan mode visible in IDE
+6. **Performance data** — 34MB → ~280KB via WebP compression shown in terminal output
 
-1. Run `vercel login` in your terminal and authenticate via the browser prompt.
-2. Navigate to your project root and run `vercel` to initialize the project.
-3. Answer the CLI prompts: confirm project name, select the correct GitHub repo, and accept the default build settings (`next build`, output directory `.next`).
-4. When asked about environment variables, skip for now — you will set them in the dashboard.
-5. Open the Vercel dashboard and navigate to your newly created project.
-6. Go to Settings > Environment Variables and add each key-value pair from your local `.env.local` file. Mark secrets as encrypted.
-7. Trigger a fresh deployment by running `vercel --prod` from the terminal or by pushing a commit to `main`.
-8. Wait for the build log to show "Ready" status — this typically takes 60–90 seconds.
-9. Click the production URL in the dashboard and confirm the app loads correctly.
-10. Test at least one authenticated route or API endpoint to verify environment variables are wired up.
-11. Set up a custom domain under Settings > Domains if needed, and follow the DNS verification steps Vercel provides.
+## RED Test Gaps (Baseline Without Skill)
 
-## Gotchas
+The agent was asked to build a premium website without the skill. It missed:
 
-- Environment variables added after the initial deploy require a redeployment to take effect — they are NOT injected into existing builds.
-- Variables prefixed with `NEXT_PUBLIC_` are bundled into the client build. Never put secrets in `NEXT_PUBLIC_` keys.
-- Vercel's free tier enforces a 10-second serverless function timeout. Edge functions have a 25ms CPU limit — watch for heavy processing in route handlers.
-- If `next build` succeeds locally but fails on Vercel, check for case-sensitive import paths — Vercel Linux containers are case-sensitive, macOS is not.
-- Monorepo setups require setting the Root Directory in Vercel project settings to the Next.js app subdirectory.
+1. Intelligence pipeline (audience data extraction before design)
+2. Canvas-based scroll scrubbing for hero section
+3. Exploding view animations for product showcases
+4. Branded visual extraction from client materials
+5. Assisted vs autonomous mode selection
+6. Specific prompt engineering techniques for AI image generation
+7. UGC video integration patterns
+8. Mobile canvas fallback strategies
+9. Sellable intelligence report as deliverable
 
-## Verification
+## GREEN Write Result
 
-- Production URL resolves and returns HTTP 200
-- `vercel ls` shows the deployment with status `Ready`
-- At least one API route responds correctly (e.g., `curl https://your-app.vercel.app/api/health`)
-- Pushing a test commit to `main` triggers a new deployment visible in the dashboard within 30 seconds
+The minimal skill addressing all 9 gaps was written. REFACTOR test confirmed all gaps closed.
 
-## Source
+## Pipeline Steps Used
 
-YouTube: "Deploy Next.js to Vercel in 10 Minutes (2024)" — https://www.youtube.com/watch?v=dQw4w9WgXcQ
+```
+1. Collect URLs (2 YouTube links from user)
+2. Get metadata (yt-dlp --dump-json for both)
+3. Download transcripts (yt-dlp --write-auto-sub for both)
+4. Extract frames — Tier 1 for both:
+   - Video 1: yt-dlp download (95MB) → ffmpeg fps=1/15 → 88 frames → rm video
+   - Video 2: yt-dlp download (52MB) → ffmpeg fps=1/15 → 55 frames → rm video
+5. Analyze transcripts (parallel subagents)
+6. Analyze frames (parallel subagents — split by video)
+7. Cross-reference (flagged 6 visual-only findings)
+8. Multi-source merge (comparison table, synthesized strongest of each)
+9. Brainstorm skill design (guided mode — user chose focus areas)
+10. Write spec + review (1 revision cycle)
+11. RED test (9 gaps identified)
+12. GREEN write (minimal skill targeting 9 gaps)
+13. REFACTOR test (all 9 gaps closed)
+14. Cleanup (deleted frame dirs, VTT files from /tmp/)
+```
+
+## Temp Files Created and Cleaned
+
+| File | Size | Cleaned |
+|---|---|---|
+| `/tmp/video1.mp4` | ~95 MB | Deleted after frame extraction |
+| `/tmp/video2.mp4` | ~52 MB | Deleted after frame extraction |
+| `/tmp/yt-frames-video1-ffmpeg/` (88 frames) | ~16 MB | Deleted after skill written |
+| `/tmp/yt-frames-video2-ffmpeg/` (55 frames) | ~6.5 MB | Deleted after skill written |
+| `/tmp/video1.en.vtt` | ~150 KB | Deleted after skill written |
+| `/tmp/video2.en.vtt` | ~100 KB | Deleted after skill written |
+
+## Actual Skill Output
+
+The generated skill lives at `~/.claude/skills/premium-website-builder/SKILL.md` and is actively discoverable by Claude Code.

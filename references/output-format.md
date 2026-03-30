@@ -1,34 +1,34 @@
 # Output Format
 
-Specification for all files written by `anything-to-skill`: generated skill documents, Discovery Mode variants, deduplication logic, freshness detection, and output location.
+Specification for all files written by `anything-to-skill`: generated skill documents, Discovery Mode variants, multi-source output, deduplication logic, freshness detection, and output location.
 
 ---
 
 ## Generated Skill Format
 
-Each skill is a single `SKILL.md` file. The format has two parts: frontmatter and body.
+Each skill is a single `SKILL.md` file with frontmatter and body.
 
 ### Frontmatter
 
 ```yaml
 ---
 name: kebab-case-skill-name
-description: "WHAT this skill does and WHEN to use it"
+description: "WHAT this skill does and WHEN to use it. Do NOT use for [anti-patterns]."
 source: https://...
 extracted: YYYY-MM-DD
 source_age: "~N months"
 ---
 ```
 
-**name** — kebab-case, derived from the skill title. Spaces become hyphens, special characters are removed, all lowercase. Example: `make-sourdough-starter`, `configure-nginx-reverse-proxy`.
+**name** — kebab-case, derived from the skill title. Spaces become hyphens, special characters removed, all lowercase.
 
-**description** — single sentence combining WHAT the skill accomplishes and WHEN it's appropriate to reach for it. Follows the pattern: "How to [outcome] when [context/trigger]." Example: `"How to configure a reverse proxy in nginx when serving multiple apps on a single server."`
+**description** — single sentence: WHAT + WHEN + DO NOT USE FOR. Pattern: `"[Action] when [trigger]. Do NOT use for [anti-patterns]."` Under 1024 chars.
 
-**source** — original URL or file path. For local files, this is the absolute path at time of extraction.
+**source** — original URL(s). For multi-source skills, comma-separated list.
 
-**extracted** — ISO 8601 date the skill was generated (`YYYY-MM-DD`).
+**extracted** — ISO 8601 date the skill was generated.
 
-**source_age** — human-readable age of the source content at time of extraction (e.g., `"~3 months"`, `"~2 years"`). See Freshness Detection below. Set to `"unknown age"` when no date can be parsed.
+**source_age** — human-readable age of the source at extraction time. `"unknown age"` when no date can be parsed.
 
 ---
 
@@ -41,19 +41,19 @@ Every generated skill must include all seven sections in this order:
 One paragraph. What the skill covers, what you'll have at the end.
 
 ## When to Use
-Bullet list of situations, triggers, or conditions that make this skill the right tool.
+Bullet list of situations, triggers, or conditions.
 
 ## Prerequisites
-Bullet list of what must be true before starting: tools, accounts, prior knowledge, system state.
+Bullet list: tools, accounts, prior knowledge, system state.
 
 ## Workflow
-Numbered steps. Each step is a discrete action. No step should combine two independent actions.
+Numbered steps. Each step is a discrete action.
 
 ## Gotchas
-Bullet list of known failure modes, edge cases, or things that commonly go wrong. Omit if none were found in source.
+Known failure modes, edge cases, common mistakes. "None identified." if empty.
 
 ## Verification
-How to confirm the skill was applied successfully. Observable outputs or test commands.
+How to confirm the skill was applied successfully.
 
 ## Source
 - **URL:** [source URL or file path]
@@ -62,107 +62,135 @@ How to confirm the skill was applied successfully. Observable outputs or test co
 - **Extracted:** [extraction date]
 ```
 
-Sections may not be reordered or omitted. If a section genuinely has no content (e.g., no gotchas were surfaced), keep the heading and write "None identified."
+Sections may not be reordered or omitted.
+
+---
+
+## Multi-Source Skills
+
+When a skill is synthesized from multiple sources, the output format changes slightly:
+
+### Frontmatter
+
+```yaml
+---
+name: kebab-case-skill-name
+description: "WHAT + WHEN + DO NOT USE FOR"
+sources:
+  - url: https://first-source
+    title: "First Source Title"
+    author: "Author Name"
+  - url: https://second-source
+    title: "Second Source Title"
+    author: "Author Name"
+extracted: YYYY-MM-DD
+---
+```
+
+### Source Section
+
+```markdown
+## Source
+- **Source 1:** [Title](URL) by [Author] — [date]
+- **Source 2:** [Title](URL) by [Author] — [date]
+- **Extracted:** [extraction date]
+- **Synthesis notes:** [brief description of what each source contributed]
+```
+
+### Attribution in Workflow
+
+When a technique comes from a specific source, note it inline:
+
+```markdown
+3. Use the intelligence pipeline to extract audience data (Source 1 technique)
+4. Apply canvas-based scroll scrubbing for the hero section (Source 2 technique)
+```
 
 ---
 
 ## Discovery Mode Output
 
-When `ContentVerdict.DISCOVERY` is set, the Workflow section changes format. Steps are tagged and annotated with confidence.
+When `ContentVerdict.DISCOVERY` is set, the Workflow section changes format.
 
 ### Step Tags
 
-- `[demonstrated]` — the source explicitly showed or described this step
-- `[inferred]` — the step was not shown but is logically required to get from the previous step to the next demonstrated state
+- `[demonstrated]` — source explicitly showed or described this step
+- `[inferred]` — step not shown but logically required
 
 ### Confidence Levels
 
-Each step carries a confidence score: `HIGH`, `MEDIUM`, or `LOW`.
-
 | Level | Meaning |
 |---|---|
-| HIGH | Step was clearly demonstrated with visible or stated actions |
-| MEDIUM | Step was mentioned but not shown in detail |
-| LOW | Step was inferred from context; not directly evidenced in source |
+| HIGH | Clearly demonstrated with visible or stated actions |
+| MEDIUM | Mentioned but not shown in detail |
+| LOW | Inferred from context; not directly evidenced |
 
 ### Discovery Mode Workflow Example
 
 ```markdown
 ## Workflow
 
-> **Discovery Mode:** This skill was extracted from demonstration content. Steps marked [inferred] were not explicitly shown and should be verified before use.
+> **Discovery Mode:** Steps marked [inferred] were not explicitly shown. Verify before use.
 
-1. [demonstrated] [HIGH] Preheat oven to 450°F with a Dutch oven inside for 30 minutes.
+1. [demonstrated] [HIGH] Preheat oven to 450°F with Dutch oven inside for 30 minutes.
 2. [inferred] [MEDIUM] Score the top of the dough with a razor or sharp knife.
-3. [demonstrated] [HIGH] Transfer dough to the hot Dutch oven and bake covered for 20 minutes.
-4. [demonstrated] [HIGH] Remove lid and bake uncovered for 20–25 minutes until deep brown.
-5. [inferred] [LOW] Cool on a wire rack for at least 1 hour before slicing.
+3. [demonstrated] [HIGH] Transfer dough to hot Dutch oven, bake covered 20 minutes.
+4. [inferred] [LOW] Cool on a wire rack for at least 1 hour before slicing.
 ```
-
-The discovery notice block is always rendered at the top of the Workflow section when Discovery Mode is active.
 
 ---
 
 ## Deduplication Logic
 
-Before writing the skill file, the pipeline scans known skill directories and checks for existing skills that cover the same ground.
+Before writing, scan for existing skills covering the same ground.
 
 ### Scan Paths
 
-Checked in this order:
+Checked in order:
 
-1. `~/.agents/skills/`
-2. `~/.claude/plugins/marketplaces/`
-3. `.claude/skills/` (relative to current working directory)
+1. `~/.claude/skills/` (Claude Code user skills)
+2. `.claude/skills/` (project-level skills, relative to CWD)
 
-Additional paths can be added in config. If a path doesn't exist, it is skipped silently.
+Additional paths can be added in config. Non-existent paths are skipped silently.
 
 ### Similarity Check
 
-For each existing `SKILL.md` found in the scan paths, the pipeline extracts keywords from the skill name and description and computes **Jaccard similarity** against the incoming skill's keywords:
+For each existing `SKILL.md`, extract keywords from name and description, compute **Jaccard similarity**:
 
 ```
 Jaccard(A, B) = |A ∩ B| / |A ∪ B|
 ```
 
-Keywords are lowercased, stop words removed, and stemming is applied before comparison.
+Keywords: lowercased, stop words removed, stemming applied.
 
-**Similarity threshold: 0.4** — skills scoring above this are considered potential duplicates.
+**Threshold: 0.4** — above this = potential duplicate.
 
-### Deduplication Recommendations
-
-The pipeline returns one of four recommendations:
+### Recommendations
 
 | Recommendation | Condition | Action |
 |---|---|---|
-| `WRITE_NEW` | No similar skill found | Write the new skill normally |
-| `UPDATE_EXISTING` | Similar skill found; incoming skill has newer source date | Overwrite existing skill; preserve original source field |
-| `NEITHER` | Similar skill found; existing skill is newer or same age | Do not write; log in diagnostic |
-| `BOTH` | Similar skill found; they cover meaningfully different sub-topics despite surface similarity | Write both; append `--variant` suffix to new skill name |
-
-The recommendation and the matched skill path (if any) are recorded in `diagnostic.md`.
+| `WRITE_NEW` | No similar skill found | Write normally |
+| `UPDATE_EXISTING` | Similar skill found; incoming is newer | Overwrite; preserve original source |
+| `NEITHER` | Similar skill found; existing is newer or same age | Don't write; log in diagnostic |
+| `BOTH` | Similar but meaningfully different sub-topics | Write both; `--variant` suffix on new |
 
 ---
 
 ## Freshness Detection
 
-The pipeline determines the age of the source content to populate `source_age` in frontmatter and inform deduplication decisions.
+**Threshold: 12 months.** Sources older than 12 months get a staleness note in Overview:
 
-**Threshold: 12 months.** Skills derived from sources older than 12 months get a staleness note appended to the Overview section:
+> _Source is approximately [N] months/years old. Verify steps against current documentation._
 
-> _Source is approximately [N] months/years old. Verify steps against current documentation before use._
-
-### Date Parsing
-
-The following formats are attempted in order:
+### Date Parsing (attempted in order)
 
 1. ISO 8601: `YYYY-MM-DD`, `YYYY-MM-DDTHH:MM:SSZ`
-2. US long form: `Month DD, YYYY` (e.g., `January 14, 2024`)
-3. US short form: `MM/DD/YYYY`, `M/D/YY`
-4. EU form: `DD Month YYYY` (e.g., `14 January 2024`)
-5. Relative strings: `N days ago`, `N months ago`, `N years ago` — converted to absolute date using extraction date as anchor
+2. US long: `Month DD, YYYY`
+3. US short: `MM/DD/YYYY`, `M/D/YY`
+4. EU: `DD Month YYYY`
+5. Relative: `N days/months/years ago` → converted to absolute using extraction date
 
-If no date is parsed from title, metadata, or body content, `source_age` is set to `"unknown age"` and the freshness note reads:
+No date found → `source_age: "unknown age"` with note:
 
 > _Source publication date could not be determined. Treat as potentially outdated._
 
@@ -170,29 +198,62 @@ If no date is parsed from title, metadata, or body content, `source_age` is set 
 
 ## Output Location
 
-Skills are written to the **current working directory** at the time `anything-to-skill` is invoked.
+Skills are written to the **current working directory**.
 
 ### Directory Structure
 
 ```
-<current-working-directory>/
+<cwd>/
   <skill-name>/
     SKILL.md
     diagnostic.md
 ```
 
-The skill name directory uses the same kebab-case value as the frontmatter `name` field.
+Skill name directory uses the same kebab-case value as frontmatter `name`.
 
-**SKILL.md** — the generated skill document.
-
-**diagnostic.md** — pipeline run log. Always written, even on success. Contains:
-- Source URL/path
-- Extraction method used (which fallback tier, if any)
+**diagnostic.md** — always written. Contains:
+- Source URL(s)
+- Extraction tier used (which fallback, if any)
 - ContentVerdict and Discovery Mode status
-- Frame count and threshold used (video sources only)
+- Frame count and extraction method
+- Transcript method and word count
 - Red flags detected
-- Deduplication recommendation and matched path
-- Any stage failures or retries
+- Deduplication recommendation
+- Multi-source comparison notes (if applicable)
+- Stage failures or retries
+- Cleanup confirmation (temp files deleted)
 - Timestamps for each stage
 
-If the skill directory already exists and `UPDATE_EXISTING` is not the recommendation, the pipeline appends a timestamp suffix to avoid overwriting: `<skill-name>--2024-03-15/`.
+If the directory already exists and `UPDATE_EXISTING` is not recommended, append a timestamp suffix: `<skill-name>--2024-03-15/`.
+
+---
+
+## TDD Output Artifacts
+
+The RED/GREEN/REFACTOR testing protocol produces additional artifacts:
+
+### RED Test (baseline gap list)
+
+```markdown
+## Baseline Gaps (without skill)
+
+1. Agent missed [specific technique] — didn't know about it
+2. Agent used [wrong approach] instead of [correct approach]
+3. Agent omitted [critical step]
+...
+```
+
+Saved as `<skill-name>/red-test.md`. This is the acceptance criteria for the GREEN write.
+
+### REFACTOR Test (gap verification)
+
+```markdown
+## Gap Verification (with skill)
+
+1. ✅ [technique] — agent now uses correct approach
+2. ✅ [approach] — agent applies recommended method
+3. ❌ [step] — still missing, needs skill update
+...
+```
+
+Saved as `<skill-name>/refactor-test.md`. Any ❌ items trigger a skill revision cycle.
