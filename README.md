@@ -8,7 +8,7 @@ Turn any tutorial into a reusable agent skill. Point it at a YouTube video, webs
 
 ```bash
 # 1. Clone
-git clone https://github.com/freedomandcoffee/anything-to-skill.git
+git clone https://github.com/ddeleon82/anything-to-skill.git
 cd anything-to-skill
 
 # 2. Install dependencies
@@ -51,6 +51,14 @@ python scripts/pipeline.py "https://tiktok.com/@creator/video/7123456789"
 # Local video file
 python scripts/pipeline.py "/Users/you/screen-recordings/workflow-demo.mp4"
 ```
+
+---
+
+## Example Outputs
+
+- [Website source](examples/from-website.md)
+- [PDF source](examples/from-pdf.md)
+- [OpenClaw plugin source](examples/from-openclaw-plugin.md)
 
 ---
 
