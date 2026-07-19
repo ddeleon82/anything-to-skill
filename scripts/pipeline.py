@@ -1,18 +1,19 @@
-"""Pipeline orchestrator — 14-step extraction-to-skill pipeline with multi-source support."""
+"""Pipeline orchestrator - 14-step extraction-to-skill pipeline with multi-source support."""
 import os
 import tempfile
 from dataclasses import dataclass, field
 from typing import Optional
 
-from scripts.router import detect_input_type, InputType
+from scripts.router import detect_input_type, is_x_status_url, InputType
 from scripts.extract_video import (
-    extract_transcript, extract_metadata, extract_video_full,
-    align_frames_to_transcript, cleanup_temp_files,
-    TranscriptResult, FrameResult, VideoExtraction,
+    extract_video_full,
+    cleanup_temp_files,
+    FrameResult,
 )
 from scripts.extract_web import extract_web_content
 from scripts.extract_pdf import extract_pdf_content
-from scripts.evaluate import evaluate_content, infer_workflow, ContentVerdict
+from scripts.extract_x import extract_x_status_content
+from scripts.evaluate import evaluate_content, ContentVerdict
 from scripts.dedup import scan_installed_skills, check_duplicates, DedupRecommendation
 from scripts.freshness import check_freshness
 from scripts.validate import validate_skill_output, generate_diagnostic, ValidationResult
@@ -101,7 +102,7 @@ def run_pipeline(sources: list, mode: str = "autonomous") -> PipelineResult:
     verdict = _retry_stage("evaluate", lambda: evaluate_content(combined_text, total_frames))
 
     if verdict == ContentVerdict.REJECT:
-        result.errors.append("Content rejected — insufficient process information")
+        result.errors.append("Content rejected - insufficient process information")
         _cleanup_all(result.temp_dirs)
         return result
 
@@ -192,6 +193,11 @@ def _extract_source(source: str) -> Optional[SourceExtraction]:
     if input_type is None or input_type == InputType.INSUFFICIENT:
         return None
 
+    if input_type == InputType.SOCIAL_CLIP and is_x_status_url(source):
+        x_extraction = _extract_x_status_source(source)
+        if x_extraction:
+            return x_extraction
+        return _extract_video_source(source)
     if input_type in (InputType.YOUTUBE, InputType.SOCIAL_CLIP):
         return _extract_video_source(source)
     elif input_type == InputType.WEBSITE:
@@ -233,6 +239,19 @@ def _extract_web_source(source: str) -> Optional[SourceExtraction]:
     )
 
 
+def _extract_x_status_source(source: str) -> Optional[SourceExtraction]:
+    """Extract X status content through Xquik when configured."""
+    x_status = extract_x_status_content(source)
+    if not x_status:
+        return None
+    return SourceExtraction(
+        url=source,
+        text=x_status.text,
+        metadata=x_status.metadata,
+        transcript_method="xquik-tweet",
+    )
+
+
 def _extract_pdf_source(source: str) -> Optional[SourceExtraction]:
     """Extract PDF content."""
     pdf = extract_pdf_content(source)
@@ -266,7 +285,7 @@ def _merge_metadata(extractions: list) -> dict:
 
 
 def _retry_stage(stage_name: str, fn, max_retries: int = MAX_RETRIES):
-    """Run a stage with circuit breaker — max_retries attempts."""
+    """Run a stage with circuit breaker - max_retries attempts."""
     for attempt in range(max_retries):
         try:
             result = fn()
@@ -305,7 +324,7 @@ def _generate_skill_template(
             t = e.metadata.get("title", e.url)
             a = e.metadata.get("author", "Unknown")
             d = e.metadata.get("publish_date", "Unknown")
-            source_lines.append(f"- **Source {i}:** {t} by {a} — {d}")
+            source_lines.append(f"- **Source {i}:** {t} by {a} - {d}")
         source_section = "\n".join(source_lines)
     else:
         e = extractions[0]

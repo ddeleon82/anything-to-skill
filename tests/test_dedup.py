@@ -1,4 +1,3 @@
-import pytest
 from unittest.mock import patch
 from scripts.dedup import scan_installed_skills, check_duplicates, DedupRecommendation
 
@@ -36,5 +35,28 @@ class TestCheckDuplicates:
         with patch("scripts.dedup.glob.glob") as mock_glob:
             mock_glob.return_value = []
             scan_installed_skills()
-            # Should have been called for each scan path
-            assert mock_glob.call_count >= 3
+            assert mock_glob.call_count == 3
+
+    @patch("scripts.dedup._parse_skill_md")
+    @patch("scripts.dedup.glob.glob")
+    def test_deduplicates_skills_found_through_multiple_paths(
+        self, mock_glob, mock_parse
+    ):
+        mock_glob.side_effect = [
+            ["/shared/SKILL.md"],
+            ["/shared/SKILL.md"],
+            ["/local/SKILL.md"],
+        ]
+        mock_parse.side_effect = lambda path: {
+            "name": path,
+            "description": "",
+            "path": path,
+        }
+
+        skills = scan_installed_skills()
+
+        assert [skill["path"] for skill in skills] == [
+            "/shared/SKILL.md",
+            "/local/SKILL.md",
+        ]
+        assert mock_parse.call_count == 2

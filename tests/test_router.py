@@ -1,5 +1,4 @@
-import pytest
-from scripts.router import detect_input_type, InputType
+from scripts.router import detect_input_type, is_x_status_url, InputType
 
 class TestDetectInputType:
     def test_youtube_url(self):
@@ -19,6 +18,7 @@ class TestDetectInputType:
 
     def test_x_video(self):
         assert detect_input_type("https://x.com/user/status/1234567890") == InputType.SOCIAL_CLIP
+        assert is_x_status_url("https://x.com/user/status/1234567890") is True
 
     def test_website_url(self):
         assert detect_input_type("https://docs.anthropic.com/en/docs/skills") == InputType.WEBSITE
