@@ -1,4 +1,4 @@
-"""Input router — detects source type from URL or file path."""
+"""Input router - detects source type from URL or file path."""
 import re
 from enum import Enum
 from typing import Optional
@@ -22,6 +22,13 @@ INSTAGRAM_RE = re.compile(r"instagram\.com/(reel|p)/")
 X_RE = re.compile(r"(twitter\.com|x\.com)/.+/status/")
 PDF_RE = re.compile(r"\.pdf$", re.IGNORECASE)
 LOCAL_VIDEO_RE = re.compile(r"\.(mp4|mov|webm|avi|mkv)$", re.IGNORECASE)
+
+
+def is_x_status_url(source: Optional[str]) -> bool:
+    """Return True when the source is an X or Twitter status URL."""
+    if not source or not isinstance(source, str):
+        return False
+    return bool(X_RE.search(source.strip()))
 
 
 def detect_input_type(source: Optional[str]) -> InputType:

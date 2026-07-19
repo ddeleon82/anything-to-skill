@@ -14,7 +14,10 @@ class DedupRecommendation(Enum):
 
 
 _SCAN_PATTERNS = [
-    os.path.expanduser("~/.claude/skills/*/SKILL.md"),
+    os.path.expanduser("~/.agents/skills/*/SKILL.md"),
+    os.path.expanduser(
+        "~/.claude/plugins/marketplaces/*/skills/*/SKILL.md"
+    ),
     ".claude/skills/*/SKILL.md",
 ]
 
@@ -53,26 +56,10 @@ def scan_installed_skills() -> list:
     skills = []
     seen_paths = set()
 
-    # Pattern 1: ~/.agents/skills/*/SKILL.md
-    for path in glob.glob(_SCAN_PATTERNS[0]):
-        if path not in seen_paths:
-            skill = _parse_skill_md(path)
-            if skill:
-                skills.append(skill)
-                seen_paths.add(path)
-
-    # Pattern 2: ~/.claude/plugins/marketplaces/*/skills/*/SKILL.md
-    for path in glob.glob(_SCAN_PATTERNS[1]):
-        if path not in seen_paths:
-            skill = _parse_skill_md(path)
-            if skill:
-                skills.append(skill)
-                seen_paths.add(path)
-
-    # Pattern 3: .claude/skills/ — local project directory, glob for SKILL.md files
-    local_pattern = os.path.join(_SCAN_PATTERNS[2], "*/SKILL.md")
-    for path in glob.glob(local_pattern):
-        if path not in seen_paths:
+    for pattern in _SCAN_PATTERNS:
+        for path in glob.glob(pattern):
+            if path in seen_paths:
+                continue
             skill = _parse_skill_md(path)
             if skill:
                 skills.append(skill)
